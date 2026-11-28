@@ -1,0 +1,178 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101827">
+<title>ScorePulse - Cricket Scoring</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101827;color:white;font-family:Arial,sans-serif}
+header{background:#17243a;padding:22px;text-align:center;border-bottom:2px solid #38bdf8}
+header h1{color:#38bdf8;margin:0;font-size:28px}
+header p{color:#b8c5d6;margin-bottom:0}
+main{max-width:650px;margin:auto;padding:16px}
+.card{background:#1d2b42;padding:18px;border-radius:14px;margin-bottom:16px}
+h2{margin-top:0}
+label{display:block;margin-top:12px;color:#cbd5e1}
+input,select{width:100%;padding:13px;margin-top:6px;border-radius:8px;border:1px solid #52647d;background:#101827;color:white;font-size:16px}
+button{border:0;border-radius:9px;padding:14px;background:#38bdf8;color:#101827;font-weight:bold;font-size:16px;cursor:pointer}
+.wide{width:100%;margin-top:15px}
+.score{text-align:center;font-size:48px;font-weight:bold;color:#38bdf8;margin:15px}
+.center{text-align:center;color:#cbd5e1}
+.buttons{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.buttons button{min-height:52px}
+.secondary{background:#34445c;color:white}
+#message{color:#7dd3fc;min-height:20px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<header>
+<h1>🏏 ScorePulse</h1>
+<p>Every Ball. Every Run. Every Moment.</p>
+</header>
+<main>
+<section class="card">
+<h2>Create New Match</h2>
+<label>Batting Team</label>
+<input id="team" placeholder="Enter batting team">
+<label>Bowling Team</label>
+<input id="opponent" placeholder="Enter bowling team">
+<label>Match Format</label>
+<select id="format">
+<option value="10">T10</option>
+<option value="20" selected>T20</option>
+<option value="50">ODI</option>
+<option value="custom">Custom overs</option>
+</select>
+<label id="customLabel" class="hidden">Number of overs</label>
+<input id="customOvers" class="hidden" type="number" min="1" max="100" value="20">
+<button class="wide" onclick="startMatch()">Start Match</button>
+</section>
+
+<section id="scoreArea" class="hidden">
+<div class="card">
+<h2 id="matchTitle">Live Score</h2>
+<div class="score"><span id="runs">0</span>/<span id="wickets">0</span></div>
+<p class="center">Overs: <span id="overs">0.0</span></p>
+<p class="center" id="inningsInfo"></p>
+<p id="message">Match started.</p>
+</div>
+
+<div class="card">
+<h2>Record Delivery</h2>
+<div class="buttons">
+<button onclick="record('run',0)">0</button>
+<button onclick="record('run',1)">1</button>
+<button onclick="record('run',2)">2</button>
+<button onclick="record('run',3)">3</button>
+<button onclick="record('run',4)">4</button>
+<button onclick="record('run',6)">6</button>
+<button class="secondary" onclick="record('wide',1)">Wide +1</button>
+<button class="secondary" onclick="record('noball',1)">No-ball +1</button>
+<button class="secondary" onclick="record('bye',1)">Bye +1</button>
+<button class="secondary" onclick="record('legbye',1)">Leg-bye +1</button>
+<button class="secondary" onclick="record('wicket',0)">Wicket</button>
+<button class="secondary" onclick="undo()">Undo</button>
+</div>
+</div>
+
+<div class="card">
+<h2>Match Details</h2>
+<p>Total runs: <span id="detailRuns">0</span></p>
+<p>Wickets: <span id="detailWickets">0</span></p>
+<p>Legal balls: <span id="legalBalls">0</span></p>
+<p>Extras: <span id="extras">0</span></p>
+</div>
+</section>
+</main>
+
+<script>
+let state={
+team:"",opponent:"",limit:20,runs:0,wickets:0,
+legalBalls:0,extras:0,history:[],started:false
+};
+
+const $=id=>document.getElementById(id);
+
+$("format").addEventListener("change",()=>{
+const custom=$("format").value==="custom";
+$("customLabel").classList.toggle("hidden",!custom);
+$("customOvers").classList.toggle("hidden",!custom);
+});
+
+function startMatch(){
+const team=$("team").value.trim();
+const opponent=$("opponent").value.trim();
+const format=$("format").value;
+const limit=format==="custom"?Number($("customOvers").value):Number(format);
+
+if(!team||!opponent){alert("Enter both team names.");return;}
+if(team.toLowerCase()===opponent.toLowerCase()){alert("Team names must be different.");return;}
+if(!Number.isInteger(limit)||limit<1||limit>100){alert("Enter a valid number of overs.");return;}
+
+state={team,opponent,limit,runs:0,wickets:0,legalBalls:0,extras:0,history:[],started:true};
+$("scoreArea").classList.remove("hidden");
+$("matchTitle").textContent=team+" vs "+opponent;
+$("message").textContent="Match started!";
+render();
+}
+
+function record(type,value){
+if(!state.started)return;
+if(state.wickets>=10||state.legalBalls>=state.limit*6){
+$("message").textContent="Innings is complete.";
+return;
+}
+state.history.push({...state});
+let total=value;
+let legal=true;
+
+if(type==="run"){
+state.runs+=value;
+}else if(type==="wide"){
+state.runs+=1;
+state.extras+=1;
+legal=false;
+}else if(type==="noball"){
+state.runs+=1;
+state.extras+=1;
+legal=false;
+}else if(type==="bye"||type==="legbye"){
+state.runs+=value;
+state.extras+=value;
+}else if(type==="wicket"){
+state.wickets++;
+}
+
+if(legal)state.legalBalls++;
+render();
+$("message").textContent=type==="wicket"?"Wicket recorded!":"Delivery recorded.";
+}
+
+function undo(){
+if(!state.history.length){
+$("message").textContent="Nothing to undo.";
+return;
+}
+const previous=state.history.pop();
+state={...previous,history:state.history};
+render();
+$("message").textContent="Last delivery undone.";
+}
+
+function render(){
+$("runs").textContent=state.runs;
+$("wickets").textContent=state.wickets;
+$("overs").textContent=Math.floor(state.legalBalls/6)+"."+(state.legalBalls%6);
+$("inningsInfo").textContent=state.team+" batting";
+$("detailRuns").textContent=state.runs;
+$("detailWickets").textContent=state.wickets;
+$("legalBalls").textContent=state.legalBalls;
+$("extras").textContent=state.extras;
+}
+</script>
+</body>
+</html>
